@@ -1,0 +1,40 @@
+[package]
+name = "ledwiz"
+description = "Finds LED-Wiz boards over USB HID and drives their 32 outputs"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT"
+repository = "https://github.com/francisdb/ledwiz-rs"
+documentation = "https://docs.rs/ledwiz"
+readme = "README.md"
+keywords = ["ledwiz", "led", "hid", "usb", "pinball"]
+categories = ["hardware-support"]
+exclude = ["/.github", "/.gitattributes", "/.gitignore", "/clippy.toml"]
+
+[dependencies]
+log = "0.4"
+# The backends in Rust on Linux and Windows, so there is no C library to
+# install. On macOS, other programs can use the board meanwhile.
+hidapi = { version = "2.6", default-features = false, features = [
+    "linux-native-basic-udev",
+    "macos-shared-device",
+    "windows-native",
+] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.rust]
+missing_docs = "warn"
+
+[lints.clippy]
+# Something may be switched on when a line fails: what can fail is a
+# value. Tests may still panic (clippy.toml).
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+unreachable = "deny"
+todo = "deny"
+unimplemented = "deny"
+indexing_slicing = "deny"

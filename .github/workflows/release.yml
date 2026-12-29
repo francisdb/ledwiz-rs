@@ -1,0 +1,36 @@
+name: Release
+# A tag such as v0.1.1 publishes that version. The first version has to be
+# published by hand: crates.io only trusts a workflow for a crate it has.
+# The workflow skips a version that is there already, so the tag can follow.
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal
+      - name: The tag is the version in Cargo.toml
+        run: test "$GITHUB_REF_NAME" = "v$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')"
+      - run: cargo test
+      - name: Is this version on crates.io already?
+        id: there
+        run: |
+          name=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].name')
+          if cargo info --registry crates-io "$name@${GITHUB_REF_NAME#v}"; then
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: auth
+        if: steps.there.outputs.yes != 'true'
+      - run: cargo publish --locked
+        if: steps.there.outputs.yes != 'true'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
