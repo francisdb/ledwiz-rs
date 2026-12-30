@@ -10,7 +10,7 @@ documentation = "https://docs.rs/ledwiz"
 readme = "README.md"
 keywords = ["ledwiz", "led", "hid", "usb", "pinball"]
 categories = ["hardware-support"]
-exclude = ["/.github", "/.gitattributes", "/.gitignore", "/clippy.toml", "/release-plz.toml"]
+exclude = ["/.github", "/.gitattributes", "/.gitignore", "/clippy.toml"]
 
 [dependencies]
 log = "0.4"
