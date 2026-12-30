@@ -7,7 +7,7 @@ use hidapi::{DeviceInfo, HidApi, HidDevice};
 
 use crate::{Error, LedWiz, Packet, Result, Transport};
 
-/// An LED-Wiz that is plugged in.
+/// An LED-Wiz that is plugged in, or a board that takes the same commands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Device {
@@ -15,6 +15,12 @@ pub struct Device {
     pub unit: u8,
     /// What it calls itself.
     pub name: String,
+    /// Who made it, as it says itself.
+    pub maker: String,
+    /// The USB vendor ID.
+    pub vendor_id: u16,
+    /// The USB product ID.
+    pub product_id: u16,
     /// Where the system has it, such as `/dev/hidraw0`.
     pub path: String,
 }
@@ -22,12 +28,24 @@ pub struct Device {
 impl Device {
     fn from_hid(info: &DeviceInfo) -> Option<Self> {
         let name = info.product_string().unwrap_or_default().trim();
-        let maker = info.manufacturer_string().unwrap_or_default();
-        Some(Self {
-            unit: unit(info.vendor_id(), info.product_id(), maker, name)?,
+        let maker = info.manufacturer_string().unwrap_or_default().trim();
+        let device = Self {
+            unit: unit(info.vendor_id(), info.product_id(), maker)?,
             name: if name.is_empty() { "LED-Wiz" } else { name }.into(),
+            maker: maker.to_owned(),
+            vendor_id: info.vendor_id(),
+            product_id: info.product_id(),
             path: info.path().to_str().ok()?.to_owned(),
-        })
+        };
+        // Its keyboard is a device too, but takes no LED-Wiz commands.
+        let takes_commands = info.usage_page() == 1 && matches!(info.usage(), 0 | 4);
+        (!device.is_pinscape() || takes_commands).then_some(device)
+    }
+
+    /// Whether it is a Pinscape controller that presents itself as an
+    /// LED-Wiz.
+    pub fn is_pinscape(&self) -> bool {
+        self.name.to_lowercase().contains("pinscape")
     }
 
     /// Opens the board and switches everything off, unless another program
@@ -55,16 +73,14 @@ impl std::fmt::Display for Device {
     }
 }
 
-/// The unit number of an LED-Wiz, going by what USB says about a device. A
-/// Pinscape controller uses the same IDs, but has its own way of testing.
-fn unit(vendor: u16, product: u16, maker: &str, name: &str) -> Option<u8> {
+/// The unit number, going by what USB says about a device.
+fn unit(vendor: u16, product: u16, maker: &str) -> Option<u8> {
     let is_maker = match vendor {
         0xFAFA => true,
         0x20A0 => maker.to_lowercase().contains("zebsboards"),
         _ => false,
     };
-    let is_pinscape = name.to_lowercase().contains("pinscape");
-    (is_maker && !is_pinscape && (0xF0..=0xFE).contains(&product))
+    (is_maker && (0xF0..=0xFE).contains(&product))
         .then(|| u8::try_from(product - 0xEF).ok())
         .flatten()
 }
@@ -73,10 +89,11 @@ fn hid() -> Result<HidApi> {
     HidApi::new().map_err(|e| Error::Hid(e.to_string()))
 }
 
-/// The LED-Wiz boards that are plugged in, by unit number.
+/// Every board that takes the commands of an LED-Wiz, by unit number.
 ///
-/// Leaves out a Pinscape controller that presents itself with the IDs of
-/// an LED-Wiz. Sends nothing to any device.
+/// That includes a Pinscape controller that presents itself as one: leave
+/// it out with [`Device::is_pinscape`] where only an LED-Wiz will do. Sends
+/// nothing to any device.
 pub fn find() -> Result<Vec<Device>> {
     let mut found: Vec<Device> = hid()?.device_list().filter_map(Device::from_hid).collect();
     found.sort_by(|a, b| (a.unit, &a.path).cmp(&(b.unit, &b.path)));
@@ -152,13 +169,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_pinscape_with_an_led_wiz_id_is_not_an_led_wiz() {
-        // As they are in one cabinet.
-        assert_eq!(unit(0xFAFA, 0xF0, "GGG", "LED-Wiz"), Some(1));
-        assert_eq!(unit(0xFAFA, 0xF7, "mjrnet", "Pinscape Controller"), None);
-        assert_eq!(unit(0x20A0, 0xF1, "ZebsBoards", "x"), Some(2));
-        assert_eq!(unit(0x20A0, 0xF1, "Other", "x"), None);
-        assert_eq!(unit(0xFAFA, 0xFF, "GGG", "LED-Wiz"), None);
+    fn the_ids_give_the_unit() {
+        assert_eq!(unit(0xFAFA, 0xF0, "GGG"), Some(1));
+        assert_eq!(unit(0xFAFA, 0xF7, "mjrnet"), Some(8));
+        assert_eq!(unit(0x20A0, 0xF1, "ZebsBoards"), Some(2));
+        assert_eq!(unit(0x20A0, 0xF1, "Other"), None);
+        assert_eq!(unit(0xFAFA, 0xFF, "GGG"), None);
+    }
+
+    #[test]
+    fn a_pinscape_is_told_apart() {
+        let device = |name: &str| Device {
+            unit: 1,
+            name: name.into(),
+            maker: String::new(),
+            vendor_id: 0xFAFA,
+            product_id: 0xF0,
+            path: String::new(),
+        };
+        assert!(device("Pinscape Controller").is_pinscape());
+        assert!(!device("LED-Wiz").is_pinscape());
     }
 
     #[cfg(target_os = "linux")]

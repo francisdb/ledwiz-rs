@@ -18,7 +18,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     let output: usize = output.parse().map_err(|_| USAGE)?;
 
-    let device = ledwiz::find()?.into_iter().next().ok_or("no LED-Wiz")?;
+    let mut devices = ledwiz::find()?.into_iter();
+    let device = devices.find(|d| !d.is_pinscape()).ok_or("no LED-Wiz")?;
     println!("{device}, output {output}");
     let mut board = device.open()?;
     for (name, level) in [

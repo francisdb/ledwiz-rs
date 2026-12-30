@@ -7,7 +7,8 @@ use std::time::Duration;
 use ledwiz::Level;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let device = ledwiz::find()?.into_iter().next().ok_or("no LED-Wiz found")?;
+    let mut devices = ledwiz::find()?.into_iter();
+    let device = devices.find(|d| !d.is_pinscape()).ok_or("no LED-Wiz found")?;
     println!("{device} at {}", device.path);
 
     let mut board = device.open()?;
@@ -19,7 +20,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-- `find` leaves out a Pinscape controller that presents itself with the IDs of an LED-Wiz, and opening one by its path is refused.
+- `find` also lists a Pinscape controller that presents itself as an LED-Wiz. `Device` has the name, maker and USB IDs, and `is_pinscape` to leave it out.
 - On Linux, `Device::open` refuses a board that another program of the same user has open. Other systems can't tell.
 - `LedWiz::new` takes any `Transport`, for tests without a board.
 - The board can repeat a pattern by itself, for lights: `Level::BLINK`, `SAWTOOTH`, `SAW_DOWN` and `SAW_UP`. `set_speed` sets how fast, for all outputs together.
