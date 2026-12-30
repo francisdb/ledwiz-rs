@@ -49,8 +49,10 @@ fn switches(levels: &[Level; OUTPUTS]) -> Packet {
 
 /// A board that is open.
 ///
-/// Everything is switched off when it is opened, and again when it is
-/// dropped with something on. A program that is killed drops nothing.
+/// Everything is switched off when it is opened, as the board can't tell
+/// what is on, and again when it is dropped with something on, unless
+/// [`off_on_drop`](Self::off_on_drop) says otherwise. A program that is
+/// killed drops nothing.
 pub struct LedWiz<T: Transport = Usb> {
     transport: T,
     levels: [Level; OUTPUTS],
@@ -58,6 +60,7 @@ pub struct LedWiz<T: Transport = Usb> {
     brightness: Option<[u8; OUTPUTS]>,
     /// Unless the last thing it was told is to switch everything off.
     may_be_on: bool,
+    off_on_drop: bool,
     last: Option<Instant>,
 }
 
@@ -71,10 +74,18 @@ impl<T: Transport> LedWiz<T> {
             levels: [Level::OFF; OUTPUTS],
             brightness: None,
             may_be_on: false,
+            off_on_drop: true,
             last: None,
         };
         board.all_off()?;
         Ok(board)
+    }
+
+    /// Whether dropping it switches everything off, which it does unless
+    /// this is called with `false`. The board then keeps its outputs as they
+    /// are for as long as it has power: for lights, not for solenoids.
+    pub fn off_on_drop(&mut self, off: bool) {
+        self.off_on_drop = off;
     }
 
     /// The levels that were set last, output 1 first.
@@ -174,7 +185,7 @@ impl<T: Transport> LedWiz<T> {
 
 impl<T: Transport> Drop for LedWiz<T> {
     fn drop(&mut self) {
-        if self.may_be_on {
+        if self.off_on_drop && self.may_be_on {
             if let Err(e) = self.all_off() {
                 log::error!("the LED-Wiz is closed with outputs that may still be on: {e}");
             }
@@ -272,6 +283,16 @@ mod tests {
         paper.packets.clear();
         drop(LedWiz::new(&mut paper).unwrap());
         assert_eq!(paper.packets, [OFF, OFF]);
+    }
+
+    #[test]
+    fn lights_can_stay_on_after_dropping() {
+        let mut paper = Paper::default();
+        let mut board = LedWiz::new(&mut paper).unwrap();
+        board.off_on_drop(false);
+        board.set(1, Level::FULL).unwrap();
+        drop(board);
+        assert!(paper.packets.ends_with(&[[0x40, 1, 0, 0, 0, 2, 0, 0]]));
     }
 
     #[test]
