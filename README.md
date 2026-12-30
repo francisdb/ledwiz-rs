@@ -36,7 +36,10 @@ An LED-Wiz has no time limit of its own: a solenoid that stays on gets hot and b
 Access to the board takes a udev rule. Put this in `/etc/udev/rules.d/70-ledwiz.rules` and plug the board in again:
 
 ```text
+# LED-Wiz, any unit number. Also a Pinscape controller that uses an LED-Wiz ID.
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="fafa", ATTRS{idProduct}=="00f?", TAG+="uaccess"
+
+# ZebsBoards output boards, which work like an LED-Wiz.
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="20a0", ATTRS{manufacturer}=="*[Zz]ebs[Bb]oards*", TAG+="uaccess"
 ```
 
@@ -44,7 +47,7 @@ It is also in [udev/70-ledwiz.rules](https://github.com/francisdb/ledwiz-rs/blob
 
 ## Thanks
 
-[libdof](https://github.com/jsm174/libdof), the DirectOutput of Visual Pinball on Linux and macOS, showed how to talk to the board: its LED-Wiz driver and its `ledwiz_test` were read before this crate was written. To drive a whole cabinet from a table, with many kinds of boards, use libdof.
+[libdof](https://github.com/vpinball/libdof), the DirectOutput of Visual Pinball on Linux and macOS, showed how to talk to the board: its LED-Wiz driver and its `ledwiz_test` were read before this crate was written. To drive a whole cabinet from a table, with many kinds of boards, use libdof.
 
 ## License
 
