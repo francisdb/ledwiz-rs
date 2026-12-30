@@ -50,8 +50,7 @@ fn switches(levels: &[Level; OUTPUTS]) -> Packet {
 /// A board that is open.
 ///
 /// Everything is switched off when it is opened, and again when it is
-/// dropped with something on. A program that is killed drops nothing: see
-/// [`guard`](crate::guard).
+/// dropped with something on. A program that is killed drops nothing.
 pub struct LedWiz<T: Transport = Usb> {
     transport: T,
     levels: [Level; OUTPUTS],

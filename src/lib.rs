@@ -3,7 +3,6 @@
 mod board;
 mod device;
 mod error;
-pub mod guard;
 mod level;
 
 pub use board::{LedWiz, Packet, Transport};

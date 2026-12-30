@@ -25,10 +25,6 @@ pub enum Error {
     NoSuchOutput(usize),
     /// A packet could not be sent. The outputs may be in any state.
     Send(io::Error),
-    /// The [guard](crate::guard) process could not be started.
-    GuardStart(io::Error),
-    /// The [guard](crate::guard) process has ended.
-    GuardGone,
 }
 
 impl std::fmt::Display for Error {
@@ -40,8 +36,6 @@ impl std::fmt::Display for Error {
             Self::InUse(users) => write!(f, "the board is in use by {}", users.join(", ")),
             Self::NoSuchOutput(output) => write!(f, "there is no output {output}, only 1 to 32"),
             Self::Send(e) => write!(f, "can't send to the board: {e}"),
-            Self::GuardStart(e) => write!(f, "can't start the guard process: {e}"),
-            Self::GuardGone => write!(f, "the guard process is gone"),
         }
     }
 }
@@ -49,7 +43,7 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Send(e) | Self::GuardStart(e) => Some(e),
+            Self::Send(e) => Some(e),
             _ => None,
         }
     }

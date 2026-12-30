@@ -28,7 +28,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Safety
 
-An LED-Wiz has no time limit of its own: a solenoid that stays on gets hot and burns out. `LedWiz` switches everything off when it is opened and when it is dropped. That does not happen when the program is killed or hangs; the `guard` module has a second process for that. If the computer itself hangs, an output can stay on.
+An LED-Wiz has no time limit of its own: a solenoid that stays on gets hot and burns out. `LedWiz` switches everything off when it is opened and when it is dropped. That does not happen when the program is killed or hangs, so catch Ctrl+C if yours has outputs on for long.
 
 ## Linux
 
