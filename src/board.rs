@@ -34,8 +34,8 @@ impl<T: Transport + ?Sized> Transport for Box<T> {
     }
 }
 
-/// Which outputs are on.
-fn switches(levels: &[Level; OUTPUTS]) -> Packet {
+/// Which outputs are on, and the speed of the patterns.
+fn switches(levels: &[Level; OUTPUTS], speed: u8) -> Packet {
     let mut bits = [0u8; 4];
     for (byte, eight) in bits.iter_mut().zip(levels.chunks(8)) {
         for (bit, level) in eight.iter().enumerate() {
@@ -43,8 +43,7 @@ fn switches(levels: &[Level; OUTPUTS]) -> Packet {
         }
     }
     let [a, b, c, d] = bits;
-    // The last part is the speed of the board's own blink patterns.
-    [0x40, a, b, c, d, 2, 0, 0]
+    [0x40, a, b, c, d, speed, 0, 0]
 }
 
 /// A board that is open.
@@ -61,6 +60,7 @@ pub struct LedWiz<T: Transport = Usb> {
     /// Unless the last thing it was told is to switch everything off.
     may_be_on: bool,
     off_on_drop: bool,
+    speed: u8,
     last: Option<Instant>,
 }
 
@@ -75,6 +75,7 @@ impl<T: Transport> LedWiz<T> {
             brightness: None,
             may_be_on: false,
             off_on_drop: true,
+            speed: 2,
             last: None,
         };
         board.all_off()?;
@@ -83,7 +84,8 @@ impl<T: Transport> LedWiz<T> {
 
     /// Whether dropping it switches everything off, which it does unless
     /// this is called with `false`. The board then keeps its outputs as they
-    /// are for as long as it has power: for lights, not for solenoids.
+    /// are, patterns included, for as long as it has power: for lights, not
+    /// for solenoids.
     pub fn off_on_drop(&mut self, off: bool) {
         self.off_on_drop = off;
     }
@@ -103,7 +105,15 @@ impl<T: Transport> LedWiz<T> {
             self.may_be_on = true;
             self.set_brightness()?;
         }
-        self.send(&switches(levels))
+        self.send(&switches(levels, self.speed))
+    }
+
+    /// How fast the patterns of [`Level`] go, for all outputs together: from
+    /// 1, some 4 times a second, to 7, once in some 1.75 seconds. It starts
+    /// at 2; what is below 1 or above 7 counts as 1 or 7.
+    pub fn set_speed(&mut self, speed: u8) -> Result<()> {
+        self.speed = speed.clamp(1, 7);
+        self.send(&switches(&self.levels, self.speed))
     }
 
     /// Sets one output, from 1 to 32, and leaves the others as they are.
@@ -121,7 +131,7 @@ impl<T: Transport> LedWiz<T> {
     /// that fails.
     pub fn all_off(&mut self) -> Result<()> {
         self.levels = [Level::OFF; OUTPUTS];
-        let off = switches(&self.levels);
+        let off = switches(&self.levels, self.speed);
         // Twice: there is no answer that says the first one arrived.
         let mut result = self.send(&off).and_then(|()| self.send(&off));
         for _ in 0..20 {
@@ -152,7 +162,7 @@ impl<T: Transport> LedWiz<T> {
         }
         // Also starts the four packets at the first eight outputs.
         if self.brightness.is_none() {
-            self.send(&switches(&[Level::OFF; OUTPUTS]))?;
+            self.send(&switches(&[Level::OFF; OUTPUTS], self.speed))?;
         }
         self.brightness = None;
         for eight in wanted.chunks(8) {
@@ -245,6 +255,28 @@ mod tests {
         let packets = sent(&mut board);
         assert_eq!(packets[5], [49, 24, 49, 49, 49, 49, 49, 49]);
         assert_eq!(packets[7], [0x40, 0, 0, 0b10, 0, 2, 0, 0]);
+    }
+
+    #[test]
+    fn the_board_repeats_a_pattern_at_the_speed_set() {
+        let mut board = LedWiz::new(Paper::default()).unwrap();
+        sent(&mut board);
+        board.set_speed(4).unwrap();
+        assert_eq!(sent(&mut board), [[0x40, 0, 0, 0, 0, 4, 0, 0]]);
+        let patterns = [
+            Level::SAWTOOTH,
+            Level::BLINK,
+            Level::SAW_DOWN,
+            Level::SAW_UP,
+        ];
+        let mut levels = [Level::OFF; OUTPUTS];
+        levels[..4].copy_from_slice(&patterns);
+        board.set_all(&levels).unwrap();
+        let packets = sent(&mut board);
+        assert_eq!(packets[1], [129, 130, 131, 132, 49, 49, 49, 49]);
+        assert_eq!(packets[5], [0x40, 0b1111, 0, 0, 0, 4, 0, 0]);
+        board.set_speed(200).unwrap();
+        assert_eq!(sent(&mut board), [[0x40, 0b1111, 0, 0, 0, 7, 0, 0]]);
     }
 
     #[test]

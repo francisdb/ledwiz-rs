@@ -22,7 +22,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 - `find` leaves out a Pinscape controller that presents itself with the IDs of an LED-Wiz, and opening one by its path is refused.
 - On Linux, `Device::open` refuses a board that another program of the same user has open. Other systems can't tell.
 - `LedWiz::new` takes any `Transport`, for tests without a board.
-- The blink patterns of the board itself are not supported.
+- The board can repeat a pattern by itself, for lights: `Level::BLINK`, `SAWTOOTH`, `SAW_DOWN` and `SAW_UP`. `set_speed` sets how fast, for all outputs together.
 
 `cargo run --example list` lists the boards and sends them nothing.
 

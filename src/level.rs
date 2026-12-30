@@ -1,4 +1,8 @@
-/// How bright, or how strong, an output is.
+/// How bright, or how strong, an output is, or a pattern that the board
+/// repeats by itself.
+///
+/// The patterns are for lights: a solenoid or relay would keep switching.
+/// [`LedWiz::set_speed`](crate::LedWiz::set_speed) sets how fast they go.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Level(u8);
 
@@ -7,6 +11,14 @@ impl Level {
     pub const OFF: Self = Self(0);
     /// Fully on, without PWM. The one to use for solenoids and motors.
     pub const FULL: Self = Self(49);
+    /// Gradually up, gradually down.
+    pub const SAWTOOTH: Self = Self(129);
+    /// On and off.
+    pub const BLINK: Self = Self(130);
+    /// Fully on at once, gradually down.
+    pub const SAW_DOWN: Self = Self(131);
+    /// Gradually up to fully on, off at once.
+    pub const SAW_UP: Self = Self(132);
 
     /// Dimmed with PWM, from 1 to 48. 0 is off, and more than 48 counts as
     /// 48.
