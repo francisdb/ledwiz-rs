@@ -1,7 +1,7 @@
 [package]
 name = "ledwiz"
 description = "Finds LED-Wiz boards over USB HID and drives their 32 outputs"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT"
