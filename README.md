@@ -24,7 +24,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 - `LedWiz::new` takes any `Transport`, for tests without a board.
 - The board can repeat a pattern by itself, for lights: `Level::BLINK`, `SAWTOOTH`, `SAW_DOWN` and `SAW_UP`. `set_speed` sets how fast, for all outputs together.
 
-`cargo run --example list` lists the boards and sends them nothing.
+`cargo run --example list` lists the boards and sends them nothing. `cargo run --example patterns 5` shows the patterns on output 5: only for a light.
 
 ## Safety
 
